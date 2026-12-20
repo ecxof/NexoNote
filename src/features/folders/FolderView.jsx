@@ -258,34 +258,36 @@ export default function FolderView({
             onChange={(e) => setSearch(e.target.value)}
             aria-label="Search notes"
           />
-          <select
-            className="folder-view-sort"
-            value={sortNewestFirst ? 'newest' : 'oldest'}
-            onChange={(e) => setSortNewestFirst(e.target.value === 'newest')}
-            aria-label="Sort by date"
-          >
-            <option value="newest">Newest first</option>
-            <option value="oldest">Oldest first</option>
-          </select>
-          <div className="folder-view-toggle">
-            <button
-              type="button"
-              className={layout === 'grid' ? 'active' : ''}
-              onClick={() => setLayout('grid')}
-              title="Grid view"
-              aria-label="Grid view"
+          <div className="folder-view-controls">
+            <select
+              className="folder-view-sort"
+              value={sortNewestFirst ? 'newest' : 'oldest'}
+              onChange={(e) => setSortNewestFirst(e.target.value === 'newest')}
+              aria-label="Sort by date"
             >
-              <LayoutGrid size={18} />
-            </button>
-            <button
-              type="button"
-              className={layout === 'list' ? 'active' : ''}
-              onClick={() => setLayout('list')}
-              title="List view"
-              aria-label="List view"
-            >
-              <List size={18} />
-            </button>
+              <option value="newest">Newest first</option>
+              <option value="oldest">Oldest first</option>
+            </select>
+            <div className="folder-view-toggle">
+              <button
+                type="button"
+                className={layout === 'grid' ? 'active' : ''}
+                onClick={() => setLayout('grid')}
+                title="Grid view"
+                aria-label="Grid view"
+              >
+                <LayoutGrid size={18} />
+              </button>
+              <button
+                type="button"
+                className={layout === 'list' ? 'active' : ''}
+                onClick={() => setLayout('list')}
+                title="List view"
+                aria-label="List view"
+              >
+                <List size={18} />
+              </button>
+            </div>
           </div>
         </div>
 

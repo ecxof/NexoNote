@@ -102,6 +102,7 @@
 .folder-view-search {
   flex: 1;
   min-width: 200px;
+  max-width: 480px;
   padding: 0.5rem 0.75rem;
   background: var(--bg-secondary);
   border: 1px solid var(--border-color);
@@ -113,6 +114,14 @@
 
 .folder-view-search::placeholder {
   color: var(--text-tertiary);
+}
+
+/* Keep sort and layout toggle together on the right when the toolbar wraps. */
+.folder-view-controls {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-left: auto;
 }
 
 .folder-view-sort {
