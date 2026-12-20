@@ -598,6 +598,14 @@
   align-items: end;
 }
 
+/* Centre the loading and empty messages in the plot area. */
+.mastery-bars .mastery-chart-message {
+  grid-column: 1 / -1;
+  align-self: center;
+  justify-self: center;
+  text-align: center;
+}
+
 .mastery-column {
   display: flex;
   flex-direction: column;
@@ -632,10 +640,11 @@
 .mastery-label {
   font-size: 0.85rem;
   color: var(--text-secondary);
-  max-width: 72px;
+  max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  text-align: center;
 }
 
 .performance-no-data {

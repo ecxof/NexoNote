@@ -64,9 +64,9 @@ export default function PerformanceAnalyticsView({ refreshKey = 0, onStartReview
             <div className="mastery-grid" />
             <div className="mastery-bars">
               {loading ? (
-                <p className="performance-panel-subtitle">Loading analytics...</p>
+                <p className="performance-panel-subtitle mastery-chart-message">Loading analytics...</p>
               ) : topics.length === 0 ? (
-                <p className="performance-panel-subtitle">No review data in the last 30 days.</p>
+                <p className="performance-panel-subtitle mastery-chart-message">No review data in the last 30 days.</p>
               ) : topics.map((topic) => (
                 <div className="mastery-column" key={topic.topicId}>
                   <div
@@ -74,7 +74,7 @@ export default function PerformanceAnalyticsView({ refreshKey = 0, onStartReview
                     style={{ height: `${topic.masteryPercent}%` }}
                     aria-label={`${topic.topicName} mastery ${topic.masteryPercent}%`}
                   />
-                  <span className="mastery-label">{topic.topicName}</span>
+                  <span className="mastery-label" title={topic.topicName}>{topic.topicName}</span>
                 </div>
               ))}
             </div>
