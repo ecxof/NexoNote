@@ -1,11 +1,10 @@
 /**
- * Settings service: read/write app settings (auto-save, font size, AI token).
+ * Settings service: read/write app settings (auto-save, font size).
  * Uses Python backend HTTP when URL set, else Electron IPC, else localStorage.
  *
- * Note on hfApiToken: it is stored in plain text alongside the other settings
- * (SQLite in Electron, localStorage in the browser). It is a user-supplied
- * Hugging Face token for the in-note AI assistant, never transmitted anywhere
- * except to the Hugging Face router.
+ * Note on hfApiToken: this is a legacy key. Earlier versions kept the Hugging
+ * Face token here in plain text; secretService.js now stores it, and moves any
+ * value left under this key into its own store. Do not write tokens here.
  */
 
 import { getBackendClient } from '@/shared/api/apiClient';
