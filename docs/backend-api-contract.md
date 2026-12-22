@@ -53,7 +53,7 @@ This document defines the HTTP API contract that the Python backend must impleme
 
 ### PUT /api/folders/:id
 - **Body**: partial `{ "name"?: string, "parentId"?: string | null }`.
-- **Response**: `200` with updated Folder, or `404` if not found.
+- **Response**: `200` with updated Folder, `404` if not found, or `400` if the move would put a folder inside itself or one of its subfolders.
 
 ### DELETE /api/folders/:id
 - **Response**: `200` with body `{ "ok": true }` or `{ "ok": false }`. Side effects: re-parent child folders to this folder’s parent; set `folderId` to null for notes and pdfs in this folder; then delete folder.
@@ -94,7 +94,7 @@ This document defines the HTTP API contract that the Python backend must impleme
 ### GET /api/settings
 - **Response**: `200 OK`, body: single object with arbitrary keys (e.g. `autoSave`, `fontSize`, `theme`, `sidebarWidth`, `sidebarCollapsed`). Values are JSON-typed (boolean, number, string, etc.).
 
-### PUT /api/settings (or POST)
+### PUT /api/settings
 - **Body**: partial object of key-value pairs to upsert (e.g. `{ "autoSave": true, "theme": "dark" }`).
 - **Response**: `200` with full settings object (same as GET /api/settings).
 
@@ -165,7 +165,8 @@ This document defines the HTTP API contract that the Python backend must impleme
 
 ## Errors
 
-- **4xx/5xx**: Prefer JSON body e.g. `{ "error": "message" }`. Frontend will map these to thrown errors so callers behave like IPC failures.
+- **4xx/5xx**: JSON body `{ "detail": "message" }`, FastAPI's default shape. The frontend maps these to thrown errors so callers behave like IPC failures.
+- **Null and omitted fields differ**: in a partial update, `folderId: null` or `parentId: null` moves the item to the top level, and leaving the field out keeps its current place.
 - **404**: Use for getById-style endpoints when resource is missing.
 
 ---

@@ -5,9 +5,9 @@
 ```
 Renderer (React + Vite)                Main process (Electron + Node)
 ┌────────────────────────────┐        ┌──────────────────────────────┐
-│  Components (23)           │        │  electron/main.cjs           │
+│  Components (24)           │        │  electron/main.cjs           │
 │                            │  IPC   │  - Window, IPC handlers      │
-│  Service layer (8)         │◄──────►│  - nexopdf:// protocol       │
+│  Service layer (8)         │◄──────►│  - nexopdf://, nexohf://     │
 │   noteService              │        │  - safeStorage secrets       │
 │   folderService            │        │  - spawns Python             │
 │   pdfService               │        │                              │
@@ -34,7 +34,8 @@ Renderer (React + Vite)                Main process (Electron + Node)
 
 Every data service resolves its backend at call time, in this order:
 
-1. **FastAPI over HTTP** — if Electron started the Python backend, it serves the API
+1. **FastAPI over HTTP** — off by default; if `USE_PYTHON_BACKEND=1` is set and
+   Electron started the Python backend, it serves the API
    on `http://127.0.0.1:8765` and the renderer talks to it over HTTP
 2. **Electron IPC** — otherwise the renderer uses `window.electronAPI`, reaching
    `electron/database.cjs` and `better-sqlite3` directly
@@ -195,6 +196,8 @@ so it works identically in the browser, in Electron and in a packaged build.
 - **Duplicated data layer** — `electron/database.cjs` (~1,300 lines) and
   `server/api/db.py` plus its routers (~1,000 lines) implement the same contract twice,
   with `src/shared/api/apiClient.js` mirroring the surface a third time
+- **PDFs do not open on the FastAPI tier** — `PDFViewer` always requests `nexopdf://` in
+  Electron, but `electron/main.cjs` answers 404 when the Python backend is active
 - **Unused legacy components** — `src/features/folders/FolderList.jsx` and
   `src/features/notes/NoteList.jsx` are exported but imported nowhere; both are
   superseded by `src/app/SidebarTree.jsx`

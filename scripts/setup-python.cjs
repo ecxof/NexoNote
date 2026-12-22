@@ -112,9 +112,9 @@ async function main() {
   if (!check.ok) fail(`The virtualenv is missing packages after install (${check.reason}).`);
   console.log('    FastAPI backend dependencies OK');
 
-  console.log(`\n${green('Setup complete.')} Electron and "npm run dev" will use .venv automatically.`);
-  console.log(dim('  npm run dev            browser'));
-  console.log(dim('  npm run electron:dev   desktop app'));
+  console.log(`\n${green('Setup complete.')} Electron will use .venv when USE_PYTHON_BACKEND=1 is set.`);
+  console.log(dim('  npm run electron:dev    desktop app'));
+  console.log(dim('  npm run server:python   backend on its own'));
 }
 
 main().catch((err) => fail(err.message, err.stack));

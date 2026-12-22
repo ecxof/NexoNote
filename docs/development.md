@@ -23,7 +23,7 @@ Without it, `npm install` fails at the `postinstall` rebuild step. Browser mode 
 
 **Optional**
 
-- **Python 3.9+** — optional, needed only for the FastAPI backend. Without Python the app still runs and Electron falls back to its built-in Node/SQLite backend. Semantic linking needs nothing extra; it runs in the app.
+- **Python 3.9+** — optional, needed only for the FastAPI backend. Electron uses its built-in Node/SQLite backend unless you turn the FastAPI one on. Semantic linking needs nothing extra; it runs in the app.
 
 ## Running the app
 
@@ -65,16 +65,22 @@ server/
 Every entry point is a module path resolved from the project root, so run the commands
 from there (the npm scripts already do).
 
-| Flag | Effect |
-| --- | --- |
-| `-- --force` | Rebuild the virtualenv from scratch |
-| `-- --no-backend` | Skip the FastAPI dependencies |
+Pass `-- --force` to rebuild the virtualenv from scratch.
 
-Both `npm run dev` and Electron pick up that `.venv` automatically — there is nothing to activate. To use a Python you manage yourself, set `NEXONOTE_SEMANTIC_PYTHON` (or `NEXONOTE_BACKEND_PYTHON`) to its full path and skip the setup command.
+The backend is off by default, and browser mode never uses it. To run Electron on it, set `USE_PYTHON_BACKEND=1` first. In PowerShell:
+
+```powershell
+$env:USE_PYTHON_BACKEND = '1'
+npm run electron:dev
+```
+
+If the backend cannot start, Electron falls back to the Node one.
+
+Electron picks up that `.venv` automatically — there is nothing to activate. To use a Python you manage yourself, set `NEXONOTE_BACKEND_PYTHON` to its full path and skip the setup command.
 
 Interpreter candidates are probed in order, and the first that can import the required packages wins:
 
-1. `$NEXONOTE_SEMANTIC_PYTHON` / `$NEXONOTE_BACKEND_PYTHON`
+1. `$NEXONOTE_BACKEND_PYTHON`
 2. the project-local `.venv`
 3. `py -3` on Windows, `python3` elsewhere
 4. `python`
@@ -170,7 +176,17 @@ npm run rebuild
 node electron/test-database.cjs
 ```
 
-### Run the Python tests
+### Run the backend API tests
+
+From the project root, with the `.venv` Python (`.venv/bin/python` on macOS and Linux):
+
+```powershell
+.venv\Scripts\python -m unittest discover -s server/tests -t .
+```
+
+They use an in-memory database, so your notes are never touched.
+
+### Run the semantic linking tests
 
 ```bash
 npm run test:semantic
@@ -182,9 +198,6 @@ npm run test:semantic
 Prerequisites above, or use browser mode, which does not need `better-sqlite3`.
 
 **`better-sqlite3` fails to load in Electron** — run `npm run rebuild`.
-
-**Semantic linking panel is empty** — see the
-and reopen the sidebar. No app restart is needed.
 
 **Related notes is empty with only two notes** — expected, not a bug. See the
 Limitations section of [semantic-linking.md](./semantic-linking.md).

@@ -168,8 +168,8 @@ async function resolvePython(key, modules, envOverride, filter) {
   if (cached && (cached.interpreter || Date.now() - cached.at < PYTHON_FAILURE_TTL_MS)) {
     return cached;
   }
-  // The sidebar and the graph view can both ask for links at once; share one
-  // probe between them rather than spawning the candidate list twice.
+  // Concurrent callers share one probe rather than spawning the candidate list
+  // twice.
   const inFlight = pythonProbesInFlight.get(key);
   if (inFlight) return inFlight;
   const probe = probeAllCandidates(key, modules, envOverride, filter);

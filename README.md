@@ -18,7 +18,7 @@ NexoNote is a desktop note-taking and study companion built with Electron and Re
 - **Tags** - Tag notes with autocomplete suggestions and inline editing
 - **Tab Bar** - Open multiple notes and PDFs in browser-style tabs
 - **Flashcards** - Flip, multiple-choice, and true/false cards scheduled with the SM-2 spaced-repetition algorithm, plus review sessions and performance analytics
-- **Semantic Linking** - Related notes (TF-IDF), in-editor keyword highlights, and a force-directed semantic graph. See [docs/semantic-linking.md](./docs/semantic-linking.md) for setup
+- **Semantic Linking** - Related notes (TF-IDF), in-editor keyword highlights, and a force-directed semantic graph. See [docs/semantic-linking.md](./docs/semantic-linking.md)
 - **AI Assistant** - In-note chat with Explain This, Summarize, and Quiz Me, backed by Hugging Face. The API token is entered in Settings, so no rebuild is needed
 - **Local Storage** - SQLite in Electron, `localStorage` in the browser. See [Storage](#storage) below
 - **Dark & Light Themes** - Configurable via Settings, applies instantly
@@ -46,7 +46,7 @@ NexoNote is a desktop note-taking and study companion built with Electron and Re
 
 **Optional**
 
-- **Python 3.9+** - Optional, required only for the FastAPI backend. Without Python the app still runs and Electron falls back to its built-in Node/SQLite backend. Semantic linking needs nothing extra
+- **Python 3.9+** - Optional, required only for the FastAPI backend. Electron uses its built-in Node/SQLite backend unless you turn the FastAPI one on. Semantic linking needs nothing extra
 
 ### Installation
 
@@ -80,14 +80,14 @@ It creates a project-local `.venv` and installs the backend dependencies into it
 
 `npm run test:semantic` runs the semantic linking test suite; it needs no Python.
 
-Both `npm run dev` and Electron pick up that `.venv` automatically, so there is nothing to activate. To use a Python you manage yourself, set `NEXONOTE_SEMANTIC_PYTHON` (or `NEXONOTE_BACKEND_PYTHON`) to its full path and skip the setup command.
+The backend is off by default. Set `USE_PYTHON_BACKEND=1` before starting Electron to use it; browser mode never does. Electron picks up that `.venv` automatically, so there is nothing to activate. To use a Python you manage yourself, set `NEXONOTE_BACKEND_PYTHON` to its full path and skip the setup command.
 
 <details>
 <summary>How the interpreter is chosen</summary>
 
 Candidates are probed in order and the first that can import the required packages wins:
 
-1. `$NEXONOTE_SEMANTIC_PYTHON` / `$NEXONOTE_BACKEND_PYTHON`
+1. `$NEXONOTE_BACKEND_PYTHON`
 2. the project-local `.venv`
 3. `py -3` on Windows, `python3` elsewhere
 4. `python`
@@ -113,7 +113,8 @@ variable is used only when the Settings field is empty. Note that Vite inlines t
 variable when the bundle is built, so a packaged app cannot pick up a new value from
 `.env`; use the Settings field for installed builds.
 
-Requests are proxied through Vite to `https://router.huggingface.co`. Without a token
+Requests go to `https://router.huggingface.co`: through the Vite proxy in development,
+and through the `nexohf://` protocol in packaged builds. Without a token
 the rest of the app works normally and only the AI assistant is unavailable.
 
 > [!NOTE]
@@ -129,7 +130,7 @@ the rest of the app works normally and only the AI assistant is unavailable.
 
 Every data service resolves its backend at call time, in this order:
 
-1. **FastAPI over HTTP** - If Electron successfully started the Python backend, it serves the API on `http://127.0.0.1:8765` and the renderer talks to it over HTTP
+1. **FastAPI over HTTP** - If `USE_PYTHON_BACKEND=1` is set and Electron successfully started the Python backend, it serves the API on `http://127.0.0.1:8765` and the renderer talks to it over HTTP
 2. **Electron IPC** - Otherwise the renderer uses `window.electronAPI`, which reaches `electron/database.cjs` and `better-sqlite3` directly
 3. **localStorage** - In a plain browser with no Electron present
 
@@ -162,8 +163,7 @@ Tiers 1 and 2 are two implementations of the same contract and share the same SQ
 NexoNote/
 ├── .github/
 │   ├── workflows/
-│   │   ├── ci.yml               # CI: lint + build on push/PR
-│   │   └── codeql.yml           # CodeQL security analysis
+│   │   └── ci.yml               # CI: lint + build on push/PR
 │   └── dependabot.yml           # Dependency update config
 ├── server/                      # All Python: one tree, one venv
 │   ├── api/                     # Optional FastAPI backend
@@ -172,18 +172,14 @@ NexoNote/
 │   │   ├── flashcard_logic.py   # SM-2 scheduling
 │   │   ├── routers/             # notes, folders, pdfs, settings, flashcards
 │   │   └── requirements.txt
-│   ├── semantic/                # TF-IDF related-notes engine
-│   │   ├── pipeline.py          # HTML strip, tokenize, TF-IDF, cosine similarity
-│   │   ├── cli.py               # stdin/stdout JSON transport (Electron)
-│   │   ├── server.py            # Flask server on :5000 (browser dev)
-│   │   └── requirements.txt
-│   ├── tests/                   # Python test suite
-│   └── requirements.txt         # Pulls in both of the above
+│   ├── tests/                   # Backend API tests
+│   └── requirements.txt         # Pulls in api/requirements.txt
 ├── scripts/                     # Python setup + server launchers (Node)
 ├── electron/
-│   ├── main.cjs                 # Main process, IPC handlers, nexopdf:// protocol
+│   ├── main.cjs                 # Main process, IPC, nexopdf:// and nexohf:// protocols
 │   ├── preload.cjs              # contextBridge API
 │   ├── database.cjs             # SQLite schema, CRUD, JSON migration
+│   ├── python-env.cjs           # Python interpreter discovery
 │   └── test-database.cjs        # Database smoke tests
 ├── src/
 │   ├── app/                     # App shell: root component, router, chrome
@@ -283,7 +279,7 @@ Everything lives in [`docs/`](./docs).
 | [development.md](./docs/development.md) | Prerequisites, setup, every script, extension recipes, troubleshooting |
 | [architecture.md](./docs/architecture.md) | Processes, storage tiers, data model, state, known structural debt |
 | [styling.md](./docs/styling.md) | Design tokens, both themes, spacing, interaction conventions |
-| [semantic-linking.md](./docs/semantic-linking.md) | TF-IDF pipeline, setup, tests, limitations |
+| [semantic-linking.md](./docs/semantic-linking.md) | TF-IDF pipeline, usage, tests, limitations |
 | [backend-api-contract.md](./docs/backend-api-contract.md) | The API contract shared by the IPC and HTTP tiers |
 
 ---
@@ -457,7 +453,6 @@ This project is licensed under the MIT License - see the [LICENSE](./LICENSE) fi
 - [SQLite](https://www.sqlite.org/) (better-sqlite3) - Database
 - [TipTap](https://tiptap.dev) - Rich Text Editor
 - [FastAPI](https://fastapi.tiangolo.com/) - Optional Python backend
-- [scikit-learn](https://scikit-learn.org/) - TF-IDF semantic linking
 
 ---
 

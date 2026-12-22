@@ -6,8 +6,8 @@
  * this server when USE_PYTHON_BACKEND=1; this script is for working on the
  * backend without launching the desktop app.
  *
- * Unlike the dev-mode semantic server, a missing Python is a hard error here:
- * the script does nothing else, so there is no reason to exit 0 and pretend.
+ * A missing Python is a hard error here: the script does nothing else, so there
+ * is no reason to exit 0 and pretend.
  */
 const { spawn } = require('child_process');
 
