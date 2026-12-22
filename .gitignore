@@ -36,8 +36,3 @@ release
 venv
 __pycache__/
 *.pyc
-
-# Local assistant/editor workspace
-.claude/
-.claude.json
-.cursor/
