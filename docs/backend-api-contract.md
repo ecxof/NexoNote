@@ -166,7 +166,7 @@ This document defines the HTTP API contract that the Python backend must impleme
 ## Errors
 
 - **4xx/5xx**: JSON body `{ "detail": "message" }`, FastAPI's default shape. The frontend maps these to thrown errors so callers behave like IPC failures.
-- **Null and omitted fields differ**: in a partial update, `folderId: null` or `parentId: null` moves the item to the top level, and leaving the field out keeps its current place.
+- **Null and omitted fields differ**: in a partial update, `folderId: null` or `parentId: null` moves the item to the top level, and leaving the field out keeps its current place. The same goes for a flashcard's `explanation`, `topicId`, `lastReviewDate` and `nextReviewDate`: null clears, omitted keeps.
 - **404**: Use for getById-style endpoints when resource is missing.
 
 ---

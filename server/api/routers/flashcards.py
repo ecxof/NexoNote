@@ -30,6 +30,35 @@ def _normalize_status(s: Optional[str]) -> str:
     return "SAVED" if s == "SAVED" else "DRAFT"
 
 
+def _normalize_mcq_options(raw: Optional[list], requested: Optional[int]) -> tuple[list[dict], Optional[int]]:
+    """Drop blank options, then find the correct one among those that remain.
+
+    The requested index counts the blanks, so it has to be mapped across before
+    it is stored. Mirrors normalizeMcqOptions in database.cjs.
+    """
+    source = raw or []
+    if requested is None:
+        requested = next((i for i, o in enumerate(source) if o.get("isCorrect")), None)
+    options = []
+    correct_index = None
+    for i, opt in enumerate(source):
+        text = str(opt.get("text") or "").strip()
+        if not text:
+            continue
+        if i == requested:
+            correct_index = len(options)
+        options.append({"text": text, "isCorrect": i == requested, "order": len(options)})
+    return options, correct_index
+
+
+def _first_sent(body: BaseModel, names: tuple[str, ...], current):
+    """Value of the first field the client sent, even if null; else current."""
+    for name in names:
+        if name in body.model_fields_set:
+            return getattr(body, name)
+    return current
+
+
 # ---- GET all (with filters) ----
 @router.get("")
 def flashcards_get_all(
@@ -305,10 +334,7 @@ def flashcards_create(body: FlashcardCreate):
     status = _normalize_status(body.status)
     prompt = (body.prompt or body.questionText or "").strip()
     back = (body.back or body.answerText or "").strip()
-    options = body.options or []
-    correct_idx = body.correctOptionIndex
-    if correct_idx is None and options:
-        correct_idx = next((i for i, o in enumerate(options) if o.get("isCorrect")), 0)
+    options, correct_idx = _normalize_mcq_options(body.options, body.correctOptionIndex) if ftype == "mcq" else ([], None)
     correct_tf = None
     if ftype == "true_false":
         if body.correctAnswer is not None:
@@ -316,28 +342,29 @@ def flashcards_create(body: FlashcardCreate):
         elif isinstance(back, str) and back.strip().lower() in ("true", "false"):
             correct_tf = back.strip().lower() == "true"
     answer_text = back
-    if ftype == "mcq" and options and correct_idx is not None and 0 <= correct_idx < len(options):
-        answer_text = options[correct_idx].get("text") or back
+    if correct_idx is not None:
+        answer_text = options[correct_idx]["text"]
     elif ftype == "true_false":
         answer_text = "True" if correct_tf else "False" if correct_tf is False else back
     with get_conn() as c:
         deck_id = ensure_deck_for_note(c, note_id, "Untitled Deck")
+        note = c.execute("SELECT folder_id FROM notes WHERE id = ?", (note_id,)).fetchone()
+        topic_id = body.topicId or (note["folder_id"] if note else None)
         c.execute("""
             INSERT INTO flashcards (id, deck_id, note_id, topic_id, prompt_text, back_text, question_text, answer_text,
                 correct_answer_bool, correct_option_index, explanation_text, type, status, easiness_factor, interval_days,
                 repetition_count, last_review_date, next_review_date, created_at, updated_at)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """, (
-            fc_id, deck_id, note_id, body.topicId, prompt, back, prompt, answer_text,
+            fc_id, deck_id, note_id, topic_id, prompt, back, prompt, answer_text,
             1 if correct_tf else 0 if correct_tf is not None else None,
-            correct_idx if ftype == "mcq" else None,
+            correct_idx,
             (body.explanation or body.explanationText or "").strip() or None,
             ftype, status, float(body.easinessFactor or 2.5), int(body.intervalDays or 0), int(body.repetitionCount or 0),
             body.lastReviewDate, body.nextReviewDate or now, now, now,
         ))
-        if ftype == "mcq" and options:
-            opts = [{"text": str(o.get("text", "")).strip(), "isCorrect": i == correct_idx, "order": i} for i, o in enumerate(options) if str(o.get("text", "")).strip()]
-            write_flashcard_options(c, fc_id, opts)
+        if ftype == "mcq":
+            write_flashcard_options(c, fc_id, options)
     return flashcards_get_by_id(fc_id)
 
 
@@ -371,18 +398,20 @@ def flashcards_update(flashcard_id: str, body: FlashcardUpdate):
         now = datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%S.000Z")
         ftype = _normalize_type(body.type) if body.type is not None else row["type"]
         status = _normalize_status(body.status) if body.status is not None else row["status"]
-        prompt = (body.prompt or body.questionText or row["prompt_text"] or row["question_text"] or "").strip()
-        back = (body.back or body.answerText or row["back_text"] or row["answer_text"] or "").strip()
-        options = body.options if body.options is not None else (flashcard_options_get(c, flashcard_id) if row["type"] == "mcq" else [])
-        correct_idx = body.correctOptionIndex
-        if correct_idx is None and options:
-            correct_idx = next((i for i, o in enumerate(options) if o.get("isCorrect")), None)
+        # An explicit null or empty value clears a field; an omitted one is left alone.
+        prompt = (_first_sent(body, ("prompt", "questionText"), row["prompt_text"] or row["question_text"]) or "").strip()
+        back = (_first_sent(body, ("back", "answerText"), row["back_text"] or row["answer_text"]) or "").strip()
+        explanation = (_first_sent(body, ("explanation", "explanationText"), row["explanation_text"]) or "").strip()
+        options, correct_idx = [], None
+        if ftype == "mcq":
+            raw_options = body.options if body.options is not None else flashcard_options_get(c, flashcard_id)
+            options, correct_idx = _normalize_mcq_options(raw_options, body.correctOptionIndex)
         correct_tf = body.correctAnswer if ftype == "true_false" else None
         if correct_tf is None and ftype == "true_false":
             correct_tf = bool(row["correct_answer_bool"]) if row["correct_answer_bool"] is not None else None
         answer_text = back
-        if ftype == "mcq" and options and correct_idx is not None and 0 <= correct_idx < len(options):
-            answer_text = options[correct_idx].get("text") or back
+        if correct_idx is not None:
+            answer_text = options[correct_idx]["text"]
         elif ftype == "true_false" and correct_tf is not None:
             answer_text = "True" if correct_tf else "False"
         c.execute("""
@@ -392,21 +421,20 @@ def flashcards_update(flashcard_id: str, body: FlashcardUpdate):
             WHERE id = ?
         """, (
             prompt, back, prompt, answer_text,
-            (body.explanation or body.explanationText or row["explanation_text"] or "").strip() or None,
+            explanation or None,
             ftype, status,
             float(body.easinessFactor) if body.easinessFactor is not None else row["easiness_factor"],
             int(body.intervalDays) if body.intervalDays is not None else row["interval_days"],
             int(body.repetitionCount) if body.repetitionCount is not None else row["repetition_count"],
-            body.lastReviewDate if body.lastReviewDate is not None else row["last_review_date"],
-            body.nextReviewDate if body.nextReviewDate is not None else row["next_review_date"],
-            body.topicId if body.topicId is not None else row["topic_id"],
+            _first_sent(body, ("lastReviewDate",), row["last_review_date"]),
+            _first_sent(body, ("nextReviewDate",), row["next_review_date"]),
+            _first_sent(body, ("topicId",), row["topic_id"]),
             1 if correct_tf else 0 if correct_tf is not None else None,
-            correct_idx if ftype == "mcq" else None,
+            correct_idx,
             now, flashcard_id,
         ))
         if ftype == "mcq":
-            opts = [{"text": str(o.get("text", "")).strip(), "isCorrect": i == correct_idx, "order": i} for i, o in enumerate(options) if str(o.get("text", "")).strip()]
-            write_flashcard_options(c, flashcard_id, opts)
+            write_flashcard_options(c, flashcard_id, options)
         else:
             c.execute("DELETE FROM flashcard_options WHERE flashcard_id = ?", (flashcard_id,))
     return flashcards_get_by_id(flashcard_id)
@@ -416,4 +444,4 @@ def flashcards_update(flashcard_id: str, body: FlashcardUpdate):
 def flashcards_delete(flashcard_id: str):
     with get_conn() as c:
         cur = c.execute("DELETE FROM flashcards WHERE id = ?", (flashcard_id,))
-        return cur.rowcount > 0
+        return {"ok": cur.rowcount > 0}
