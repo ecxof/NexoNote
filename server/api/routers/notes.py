@@ -62,7 +62,8 @@ def notes_update(note_id: str, body: NoteUpdate):
             raise HTTPException(status_code=404, detail="Note not found")
         title = body.title if body.title is not None else row["title"]
         content = body.content if body.content is not None else row["content"]
-        folder_id = body.folderId if body.folderId is not None else row["folder_id"]
+        # An explicit null means "move to the top level"; an omitted field means "leave alone".
+        folder_id = (body.folderId or None) if "folderId" in body.model_fields_set else row["folder_id"]
         now = datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%S.000Z")
         c.execute(
             "UPDATE notes SET title = ?, content = ?, folder_id = ?, updated_at = ? WHERE id = ?",
@@ -80,5 +81,5 @@ def notes_delete(note_id: str):
     with get_conn() as c:
         c.execute("DELETE FROM flashcards WHERE note_id = ?", (note_id,))
         c.execute("DELETE FROM note_tags WHERE note_id = ?", (note_id,))
-        c.execute("DELETE FROM notes WHERE id = ?", (note_id,))
-        return {"ok": True}
+        cur = c.execute("DELETE FROM notes WHERE id = ?", (note_id,))
+        return {"ok": cur.rowcount > 0}

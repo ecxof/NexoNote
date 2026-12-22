@@ -58,7 +58,8 @@ def pdfs_update(pdf_id: str, body: PdfUpdate):
         if not row:
             raise HTTPException(status_code=404, detail="PDF not found")
         title = body.title if body.title is not None else row["title"]
-        folder_id = body.folderId if body.folderId is not None else row["folder_id"]
+        # An explicit null means "move to the top level"; an omitted field means "leave alone".
+        folder_id = (body.folderId or None) if "folderId" in body.model_fields_set else row["folder_id"]
         now = datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%S.000Z")
         c.execute("UPDATE pdfs SET title = ?, folder_id = ?, updated_at = ? WHERE id = ?", (title, folder_id, now, pdf_id))
         cur = c.execute("SELECT * FROM pdfs WHERE id = ?", (pdf_id,))
@@ -68,5 +69,5 @@ def pdfs_update(pdf_id: str, body: PdfUpdate):
 @router.delete("/{pdf_id}")
 def pdfs_remove(pdf_id: str):
     with get_conn() as c:
-        c.execute("DELETE FROM pdfs WHERE id = ?", (pdf_id,))
-        return {"ok": True}
+        cur = c.execute("DELETE FROM pdfs WHERE id = ?", (pdf_id,))
+        return {"ok": cur.rowcount > 0}

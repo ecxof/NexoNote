@@ -18,6 +18,20 @@ class FolderUpdate(BaseModel):
     parentId: Optional[str] = None
 
 
+def would_create_cycle(c, folder_id: str, parent_id: Optional[str]) -> bool:
+    """True when parent_id is folder_id itself or one of its descendants."""
+    seen = set()
+    current = parent_id
+    while current:
+        # A repeat means the stored tree already loops, so refuse the move.
+        if current == folder_id or current in seen:
+            return True
+        seen.add(current)
+        row = c.execute("SELECT parent_id FROM folders WHERE id = ?", (current,)).fetchone()
+        current = row["parent_id"] if row else None
+    return False
+
+
 @router.get("")
 def folders_get_all():
     with get_conn() as c:
@@ -47,7 +61,15 @@ def folders_update(folder_id: str, body: FolderUpdate):
         if not row:
             raise HTTPException(status_code=404, detail="Folder not found")
         name = body.name if body.name is not None else row["name"]
-        parent_id = body.parentId if body.parentId is not None else row["parent_id"]
+        # An explicit null means "move to the top level"; an omitted field means "leave alone".
+        parent_id = row["parent_id"]
+        if "parentId" in body.model_fields_set:
+            parent_id = body.parentId or None
+            if would_create_cycle(c, folder_id, parent_id):
+                raise HTTPException(
+                    status_code=400,
+                    detail="Cannot move a folder into itself or one of its subfolders",
+                )
         c.execute("UPDATE folders SET name = ?, parent_id = ? WHERE id = ?", (name, parent_id, folder_id))
         cur = c.execute("SELECT * FROM folders WHERE id = ?", (folder_id,))
         return folder_to_obj(cur.fetchone())
