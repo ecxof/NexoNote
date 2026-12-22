@@ -196,8 +196,6 @@ so it works identically in the browser, in Electron and in a packaged build.
 - **Duplicated data layer** — `electron/database.cjs` (~1,300 lines) and
   `server/api/db.py` plus its routers (~1,000 lines) implement the same contract twice,
   with `src/shared/api/apiClient.js` mirroring the surface a third time
-- **PDFs do not open on the FastAPI tier** — `PDFViewer` always requests `nexopdf://` in
-  Electron, but `electron/main.cjs` answers 404 when the Python backend is active
 - **Unused legacy components** — `src/features/folders/FolderList.jsx` and
   `src/features/notes/NoteList.jsx` are exported but imported nowhere; both are
   superseded by `src/app/SidebarTree.jsx`

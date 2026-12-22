@@ -183,6 +183,15 @@ function registerHuggingFaceProtocol() {
   });
 }
 
+/** Look a PDF up in whichever backend owns the data. Resolves to null when unknown. */
+async function findPdf(id) {
+  if (useNodeBackend) return database.pdfsGetById(id);
+  const res = await net.fetch(`${backendBaseUrl}/api/pdfs/${encodeURIComponent(id)}`);
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`PDF lookup failed with status ${res.status}`);
+  return res.json();
+}
+
 function registerPdfProtocol() {
   protocol.handle('nexopdf', async (request) => {
     try {
@@ -191,11 +200,7 @@ function registerPdfProtocol() {
       const id = decodeURIComponent(url.pathname.replace(/^\//, ''));
       if (!id) return new Response('Bad request', { status: 400 });
 
-      // Only the Node backend exposes a synchronous lookup. In Python-backend
-      // mode the renderer talks to the HTTP backend for PDFs instead.
-      if (!useNodeBackend) return new Response('Not available', { status: 404 });
-
-      const pdf = database.pdfsGetById(id);
+      const pdf = await findPdf(id);
       const filePath = pdf?.filePath;
       if (!filePath || !filePath.toLowerCase().endsWith('.pdf') || !fs.existsSync(filePath)) {
         return new Response('Not found', { status: 404 });
