@@ -30,7 +30,8 @@ jobs:
         run: npm run build
 
   backend-tests:
-    runs-on: ubuntu-latest
+    # Pinned: Python 3.9 is not offered on newer Ubuntu images.
+    runs-on: ubuntu-24.04
     # A broken folder-loop check would hang rather than fail.
     timeout-minutes: 5
     strategy:
