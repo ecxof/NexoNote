@@ -78,6 +78,13 @@ class FolderCycles(ApiTestCase):
         grandchild = self.make_folder("Grandchild", child["id"])
         self.assert_rejected(self.parent["id"], grandchild["id"])
 
+    def test_stored_loop_is_refused_rather_than_followed_forever(self):
+        a, b, other = (self.make_folder(name) for name in ("A", "B", "Other"))
+        with db.get_conn() as c:
+            c.execute("UPDATE folders SET parent_id = ? WHERE id = ?", (b["id"], a["id"]))
+            c.execute("UPDATE folders SET parent_id = ? WHERE id = ?", (a["id"], b["id"]))
+        self.assert_rejected(other["id"], a["id"])
+
     def test_valid_move_is_allowed(self):
         other = self.make_folder("Other")
         moved = folders.folders_update(other["id"], folders.FolderUpdate(parentId=self.parent["id"]))

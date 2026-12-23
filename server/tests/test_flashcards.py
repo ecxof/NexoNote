@@ -1,4 +1,5 @@
 """Flashcard contract tests, pinned to the behaviour of electron/database.cjs."""
+from server.api import db
 from server.api.routers import flashcards as cards
 from server.tests.test_api import ApiTestCase
 
@@ -73,7 +74,62 @@ class CreateAndDelete(FlashcardTestCase):
     def test_topic_defaults_to_the_notes_folder(self):
         self.assertEqual(self.make_card(prompt="Q", back="A")["topicId"], self.parent["id"])
 
+    def test_chosen_topic_is_kept(self):
+        self.assertEqual(self.make_card(prompt="Q", back="A", topicId="mine")["topicId"], "mine")
+
     def test_delete_result(self):
         card = self.make_card(prompt="Q", back="A")
         self.assertEqual(cards.flashcards_delete(card["id"]), {"ok": True})
         self.assertEqual(cards.flashcards_delete(card["id"]), {"ok": False})
+
+
+class TrueFalse(FlashcardTestCase):
+    def stored_answer(self, card):
+        with db.get_conn() as c:
+            row = c.execute("SELECT answer_text FROM flashcards WHERE id = ?", (card["id"],)).fetchone()
+        return card["correctAnswer"], row["answer_text"]
+
+    def test_answer_follows_the_edit(self):
+        card = self.make_card(type="true_false", prompt="Q", correctAnswer=True)
+        self.assertEqual(self.stored_answer(card), (True, "True"))
+        self.assertEqual(self.stored_answer(self.update(card, correctAnswer=False)), (False, "False"))
+        self.assertEqual(self.stored_answer(self.update(card, correctAnswer=True)), (True, "True"))
+
+    def test_unrelated_update_keeps_the_answer(self):
+        card = self.make_card(type="true_false", prompt="Q", correctAnswer=False)
+        self.assertEqual(self.stored_answer(self.update(card, prompt="Q2")), (False, "False"))
+
+
+class ReviewSchedule(FlashcardTestCase):
+    """Expected values were checked against computeSm2State in database.cjs."""
+
+    NOW = "2026-01-31T10:00:00.000Z"
+
+    def review(self, rating, difficulty=None, **card):
+        card = self.make_card(prompt="Q", back="A", **card)
+        body = cards.ReviewBody(rating=rating, reviewedAt=self.NOW, reviewMeta={"difficulty": difficulty})
+        return cards.flashcards_review(card["id"], body)["flashcard"]
+
+    def test_each_button_sets_its_own_delay(self):
+        for rating, difficulty, due in (
+            (0, "again", self.NOW),
+            (3, "hard", "2026-01-31T13:00:00.000Z"),
+            (4, "good", "2026-02-01T10:00:00.000Z"),
+            (5, "easy", "2026-02-02T10:00:00.000Z"),
+        ):
+            with self.subTest(difficulty):
+                # A long interval, so the button's delay cannot match it by chance.
+                card = self.review(rating, difficulty, intervalDays=10, repetitionCount=3)
+                self.assertEqual(card["nextReviewDate"], due)
+
+    def test_failed_card_starts_over(self):
+        card = self.review(2, intervalDays=10, repetitionCount=3)
+        self.assertEqual((card["repetitionCount"], card["intervalDays"]), (0, 1))
+        self.assertEqual(card["nextReviewDate"], "2026-02-01T10:00:00.000Z")
+        self.assertAlmostEqual(card["easinessFactor"], 2.18)
+
+    def test_passed_card_waits_longer_each_time(self):
+        for repetitions, interval, expected in ((0, 0, 1), (1, 1, 6), (2, 6, 15)):
+            with self.subTest(repetitions=repetitions):
+                card = self.review(4, intervalDays=interval, repetitionCount=repetitions)
+                self.assertEqual((card["repetitionCount"], card["intervalDays"]), (repetitions + 1, expected))
