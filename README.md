@@ -163,7 +163,7 @@ Tiers 1 and 2 are two implementations of the same contract and share the same SQ
 NexoNote/
 ├── .github/
 │   ├── workflows/
-│   │   └── ci.yml               # CI: lint + build on push/PR
+│   │   └── ci.yml               # CI: lint, build, backend tests on push/PR
 │   └── dependabot.yml           # Dependency update config
 ├── server/                      # All Python: one tree, one venv
 │   ├── api/                     # Optional FastAPI backend
