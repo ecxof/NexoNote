@@ -1,4 +1,5 @@
 """SM-2 and difficulty override for flashcard review (matches database.cjs)."""
+import math
 from datetime import datetime, timedelta, timezone
 
 
@@ -9,6 +10,11 @@ def _parse_iso(s: str) -> datetime:
         return datetime.fromisoformat(s.replace("Z", "+00:00"))
     except Exception:
         return datetime.now(timezone.utc)
+
+
+def _round_half_up(value: float) -> int:
+    """Round like JavaScript's Math.round; Python's round() sends 6.5 to 6."""
+    return math.floor(value + 0.5)
 
 
 def ensure_future_iso(base_iso: str, days: int) -> str:
@@ -22,7 +28,7 @@ def compute_sm2_state(current: dict, rating: float, reviewed_at_iso: str) -> dic
     prev_ef = float(current.get("easinessFactor") or 2.5)
     prev_interval = int(current.get("intervalDays") or 0)
     prev_rep = int(current.get("repetitionCount") or 0)
-    score = max(0, min(5, round(float(rating)))) if rating is not None else 0
+    score = max(0, min(5, _round_half_up(float(rating)))) if rating is not None else 0
     repetition = prev_rep
     interval = prev_interval
     if score < 3:
@@ -35,7 +41,7 @@ def compute_sm2_state(current: dict, rating: float, reviewed_at_iso: str) -> dic
         elif repetition == 2:
             interval = 6
         else:
-            interval = max(1, round(interval * prev_ef))
+            interval = max(1, _round_half_up(interval * prev_ef))
     ef = prev_ef + (0.1 - (5 - score) * (0.08 + (5 - score) * 0.02))
     if ef < 1.3:
         ef = 1.3

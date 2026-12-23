@@ -133,3 +133,7 @@ class ReviewSchedule(FlashcardTestCase):
             with self.subTest(repetitions=repetitions):
                 card = self.review(4, intervalDays=interval, repetitionCount=repetitions)
                 self.assertEqual((card["repetitionCount"], card["intervalDays"]), (repetitions + 1, expected))
+
+    def test_half_days_round_up(self):
+        card = self.review(4, intervalDays=5, repetitionCount=2)  # 5 * 2.5 = 12.5
+        self.assertEqual(card["intervalDays"], 13)
